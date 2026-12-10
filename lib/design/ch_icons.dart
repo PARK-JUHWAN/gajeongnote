@@ -32,10 +32,16 @@ class ChIcons {
         '<path d="M3.5 9h9" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><path d="M11.5 15h9" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><path d="M12.5 9h8M3.5 15h8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-dasharray="1 3.2"/>',
   };
 
+  static final Map<String, String> _svgCache = {};
+  static final Map<String, String> _rawCache = {};
+
   static String svg(String key, {required String hex, double size = 24}) {
-    final inner = (_inner[key] ?? _inner['line']!).replaceAll('currentColor', hex);
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="$size" height="$size" '
-        'viewBox="0 0 24 24" fill="none">$inner</svg>';
+    return _svgCache.putIfAbsent('$key|$hex|$size', () {
+      final inner =
+          (_inner[key] ?? _inner['line']!).replaceAll('currentColor', hex);
+      return '<svg xmlns="http://www.w3.org/2000/svg" width="$size" height="$size" '
+          'viewBox="0 0 24 24" fill="none">$inner</svg>';
+    });
   }
 
   static bool has(String key) => _inner.containsKey(key);
@@ -48,6 +54,8 @@ class ChIcons {
       '<circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.2 5.2l2.1 2.1M16.7 16.7l2.1 2.1M18.8 5.2L16.7 7.3M7.3 16.7L5.2 18.8" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>';
 
   static String raw(String inner, {required String hex, double size = 24}) =>
-      '<svg xmlns="http://www.w3.org/2000/svg" width="$size" height="$size" '
-      'viewBox="0 0 24 24" fill="none">${inner.replaceAll('currentColor', hex)}</svg>';
+      _rawCache.putIfAbsent(
+          '$hex|$size|$inner',
+          () => '<svg xmlns="http://www.w3.org/2000/svg" width="$size" height="$size" '
+              'viewBox="0 0 24 24" fill="none">${inner.replaceAll('currentColor', hex)}</svg>');
 }
