@@ -42,19 +42,53 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            keyAlias = keystoreProperties.getProperty("keyAlias") ?: "upload"
-            keyPassword = keystoreProperties.getProperty("keyPassword") ?: "gt8578"
-            storePassword = keystoreProperties.getProperty("storePassword") ?: "gt8578"
-            storeFile = rootProject.file(keystoreProperties.getProperty("storeFile") ?: "upload-keystore.jks")
+        // Release signing is configured only when android/key.properties exists.
+        // No fallback keystore path or passwords are kept in source control.
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storePassword = keystoreProperties.getProperty("storePassword")
+                storeFile = keystoreProperties.getProperty("storeFile")?.let { rootProject.file(it) }
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+}
+
+// Fail fast, with a clear message, when a release artifact is requested
+// without android/key.properties.
+gradle.taskGraph.whenReady {
+    val releaseRequested = allTasks.any {
+        it.project == project &&
+            Regex("^(assemble|bundle|package)Release$").matches(it.name)
+    }
+    if (releaseRequested) {
+        if (!keystorePropertiesFile.exists()) {
+            throw GradleException(
+                "android/key.properties not found. Create it with keyAlias, keyPassword, " +
+                    "storePassword and storeFile before building a release."
+            )
+        }
+        val missing = listOf("keyAlias", "keyPassword", "storePassword", "storeFile")
+            .filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+        if (missing.isNotEmpty()) {
+            throw GradleException("android/key.properties is missing: ${missing.joinToString()}")
+        }
+        val storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+        if (!storeFile.exists()) {
+            throw GradleException("Keystore file not found: $storeFile")
         }
     }
 }
